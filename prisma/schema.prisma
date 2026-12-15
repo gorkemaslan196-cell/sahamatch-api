@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum LedgerType {
+  CREDIT
+  DEBIT
+}
+
+model User {
+  id            String         @id @default(cuid())
+  username      String         @unique
+  displayName   String
+  email         String?        @unique
+  phone         String?        @unique
+  passwordHash  String?
+  bio           String?        @db.VarChar(500)
+  avatarUrl     String?
+  status        UserStatus     @default(ACTIVE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  wallet        Wallet?
+  ledgerEntries LedgerEntry[]
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  balance   BigInt   @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model LedgerEntry {
+  id             String     @id @default(cuid())
+  userId         String
+  amount         BigInt
+  type           LedgerType
+  reason         String
+  referenceId    String?
+  idempotencyKey String     @unique
+  createdAt      DateTime   @default(now())
+  user           User       @relation(fields: [userId], references: [id])
+  @@index([userId, createdAt])
+}
+
+model VoiceRoom {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  ownerId     String
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now())
+  @@index([status, createdAt])
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  createdAt DateTime  @default(now())
+  messages  Message[]
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String       @db.VarChar(4000)
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  @@index([conversationId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  targetId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  @@index([actorId, createdAt])
+}
